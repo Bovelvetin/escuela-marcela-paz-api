@@ -13,7 +13,7 @@ const pool = new Pool({
 });
 
 // Alias foto_uri AS "fotoUri" para coincidir exactamente con SolicitudDto en Kotlin
-const CAMPOS_SOLICITUD = 'id, asunto, foto_uri AS "fotoUri", solicitante, fecha, estado, prioridad, respuesta';
+const CAMPOS_SOLICITUD = 'id, asunto, sector, foto_uri AS "fotoUri", solicitante, fecha, estado, prioridad, respuesta';
 
 app.get('/', (req, res) => {
   res.send('API Escuela Marcela Paz funcionando correctamente');
@@ -99,15 +99,16 @@ app.get('/api/solicitudes', async (req, res) => {
 
 // POST /api/solicitudes -> crear()
 app.post('/api/solicitudes', async (req, res) => {
-  const { asunto, fotoUri, solicitante, fecha, estado, prioridad, respuesta } = req.body;
+  const { asunto, sector, fotoUri, solicitante, fecha, estado, prioridad, respuesta } = req.body;
 
   try {
     const result = await pool.query(
-      `INSERT INTO solicitudes (asunto, foto_uri, solicitante, fecha, estado, prioridad, respuesta)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO solicitudes (asunto, sector, foto_uri, solicitante, fecha, estado, prioridad, respuesta)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING ${CAMPOS_SOLICITUD}`,
       [
         asunto,
+        sector || 'Sin especificar',
         fotoUri || null,
         solicitante,
         fecha,
@@ -126,21 +127,22 @@ app.post('/api/solicitudes', async (req, res) => {
 // PUT /api/solicitudes/:id -> actualizar() y actualizarPrioridad()
 app.put('/api/solicitudes/:id', async (req, res) => {
   const { id } = req.params;
-  const { asunto, fotoUri, solicitante, fecha, estado, prioridad, respuesta } = req.body;
+  const { asunto, sector, fotoUri, solicitante, fecha, estado, prioridad, respuesta } = req.body;
 
   try {
     const result = await pool.query(
       `UPDATE solicitudes
        SET asunto = COALESCE($1, asunto),
-           foto_uri = $2,
-           solicitante = COALESCE($3, solicitante),
-           fecha = COALESCE($4, fecha),
-           estado = COALESCE($5, estado),
-           prioridad = COALESCE($6, prioridad),
-           respuesta = COALESCE($7, respuesta)
-       WHERE id = $8
+           sector = COALESCE($2, sector),
+           foto_uri = $3,
+           solicitante = COALESCE($4, solicitante),
+           fecha = COALESCE($5, fecha),
+           estado = COALESCE($6, estado),
+           prioridad = COALESCE($7, prioridad),
+           respuesta = COALESCE($8, respuesta)
+       WHERE id = $9
        RETURNING ${CAMPOS_SOLICITUD}`,
-      [asunto, fotoUri || null, solicitante, fecha, estado, prioridad, respuesta ?? '', id]
+      [asunto, sector, fotoUri || null, solicitante, fecha, estado, prioridad, respuesta ?? '', id]
     );
 
     if (result.rows.length === 0) {
