@@ -22,32 +22,40 @@ app.get('/', (req, res) => {
 // -------------------- USUARIOS --------------------
 
 app.post('/api/usuarios/registro', async (req, res) => {
-  const { nombre, correo, contrasena, rol } = req.body;
+  console.log('Body recibido en registro:', req.body);
+
+  const nombre = req.body.nombre || req.body.name;
+  const correo = req.body.correo || req.body.email;
+  const contrasena = req.body.contrasena || req.body.password || req.body.clave;
+  const rol = req.body.rol || req.body.role || 'DOCENTE';
 
   if (!nombre || !correo || !contrasena) {
-    return res.status(400).json({ error: 'Faltan datos obligatorios' });
+    return res.status(400).json({
+      error: 'Faltan datos obligatorios',
+      recibido: Object.keys(req.body || {})
+    });
   }
 
   try {
-    const hash = await bcrypt.hash(contrasena, 10);
-    const rolNormalizado = (rol || 'DOCENTE').toUpperCase();
+    const hash = await bcrypt.hash(String(contrasena), 10);
+    const rolNormalizado = String(rol).trim().toUpperCase();
     const result = await pool.query(
       'INSERT INTO usuarios (nombre, correo, contrasena, rol) VALUES ($1, $2, $3, $4) RETURNING id, nombre, correo, rol',
-      [nombre.trim(), correo.trim().toLowerCase(), hash, rolNormalizado]
+      [String(nombre).trim(), String(correo).trim().toLowerCase(), hash, rolNormalizado]
     );
     res.status(201).json(result.rows[0]);
   } catch (err) {
-    // 23505 = violación de restricción UNIQUE en PostgreSQL (correo duplicado)
     if (err.code === '23505') {
       return res.status(409).json({ error: 'Ya existe una cuenta con ese correo' });
     }
     console.error('Error en registro:', err);
-    res.status(400).json({ error: 'No se pudo registrar el usuario' });
+    res.status(400).json({ error: 'No se pudo registrar el usuario', detalle: err.message });
   }
 });
 
 app.post('/api/usuarios/login', async (req, res) => {
-  const { correo, contrasena } = req.body;
+  const correo = req.body.correo || req.body.email;
+  const contrasena = req.body.contrasena || req.body.password || req.body.clave;
 
   if (!correo || !contrasena) {
     return res.status(400).json({ error: 'Faltan credenciales' });
@@ -56,14 +64,14 @@ app.post('/api/usuarios/login', async (req, res) => {
   try {
     const result = await pool.query(
       'SELECT * FROM usuarios WHERE correo = $1',
-      [correo.trim().toLowerCase()]
+      [String(correo).trim().toLowerCase()]
     );
     if (result.rows.length === 0) {
       return res.status(401).json({ error: 'Usuario no encontrado' });
     }
 
     const usuario = result.rows[0];
-    const valida = await bcrypt.compare(contrasena, usuario.contrasena);
+    const valida = await bcrypt.compare(String(contrasena), usuario.contrasena);
     if (!valida) {
       return res.status(401).json({ error: 'Contraseña incorrecta' });
     }
